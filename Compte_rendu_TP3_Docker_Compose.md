@@ -1,67 +1,47 @@
-# TP3 — Une application multi-services avec Docker Compose
+# TP3 — Application multi-services avec Docker Compose
 
 **Cours :** Introduction au Cloud Computing — L3 SI  
 **Séance :** 4 — Applications multi-services, stockage objet et microservices  
-**Sujet :** API + PostgreSQL + MinIO avec Docker Compose  
+**Sujet :** API, PostgreSQL et MinIO avec Docker Compose  
 **Étudiant / binôme :** ANGE-BOKA  
-**Environnement :** Windows 11, VirtualBox, Ubuntu Server, Docker Compose  
-**Date des manipulations documentées :** 2 décembre 2026
+**Environnement :** Windows 11, VirtualBox, Ubuntu Server et Docker Compose  
+**Date des manipulations :** 2 décembre 2026
 
-## 1. Introduction
+## Introduction
 
-Une application peut être composée de plusieurs services spécialisés. Dans ce TP, Docker Compose orchestre trois services : une API Flask, une base relationnelle PostgreSQL et un stockage objet MinIO compatible avec l'API S3.
+Pour ce TP, j’ai déployé une petite application composée de trois services : une API Flask, une base PostgreSQL et MinIO pour stocker les fichiers. Docker Compose permet de lancer ces services ensemble et de les faire communiquer sur un réseau privé.
 
-L'API reçoit les fichiers et coordonne leur stockage. PostgreSQL conserve les métadonnées (identifiant, nom, clé, taille et date de dépôt), tandis que MinIO conserve le contenu binaire des fichiers. Les services communiquent sur un réseau privé créé automatiquement par Docker Compose.
+L’API reçoit les fichiers. PostgreSQL conserve leurs informations (nom, taille et clé de stockage), tandis que MinIO stocke leur contenu. J’ai également vérifié la persistance des données et déplacé les mots de passe dans un fichier `.env` ignoré par Git.
 
-## 2. Objectifs
+## Environnement et architecture
 
-- Décrire et lancer plusieurs services à partir d'un fichier `docker-compose.yml`.
-- Comprendre le réseau privé et la résolution des noms de services.
-- Utiliser des volumes pour assurer la persistance des données.
-- Connecter une API Flask à PostgreSQL et à MinIO.
-- Tester le dépôt, la liste et la lecture des fichiers.
-- Sortir les mots de passe du fichier Compose et les exclure du dépôt Git.
+J’ai utilisé Windows 11 comme machine hôte, Oracle VirtualBox pour la machine virtuelle Ubuntu Server et Docker Compose pour lancer l’application. La VM s’appelle `ubuntu-srv-tp3` dans VirtualBox et son hostname Linux est `ubuntu-srv`. Mon utilisateur Linux est `etudiant` et le dossier de travail est `~/tp3`.
 
-## 3. Environnement et architecture
+Depuis Windows, je me connectais à la VM avec :
 
-### 3.1 Environnement utilisé
+```bash
+ssh -p 2222 etudiant@127.0.0.1
+```
 
-- Machine hôte : Windows 11.
-- Virtualisation : Oracle VirtualBox.
-- Machine virtuelle : `ubuntu-srv-tp3` (hostname Linux `ubuntu-srv`).
-- Utilisateur Linux : `etudiant`.
-- Dossier de travail : `~/tp3`.
-- Accès SSH depuis Windows : `ssh -p 2222 etudiant@127.0.0.1`.
+Les services configurés étaient les suivants :
 
-### 3.2 Architecture
-
-| Service | Technologie | Fonction | Exposition |
+| Service | Technologie | Rôle | Accès |
 |---|---|---|---|
-| `api` | Flask | Réception et restitution des fichiers | Port 5000 publié |
-| `db` | PostgreSQL 17 | Métadonnées des fichiers | Port 5432 interne uniquement |
-| `minio` | MinIO | Stockage objet compatible S3 | Console 9001 publiée ; API S3 9000 interne |
+| `api` | Flask | Réception et lecture des fichiers | Port 5000 publié |
+| `db` | PostgreSQL 17 | Stockage des métadonnées | Port 5432 accessible sur le réseau Docker uniquement |
+| `minio` | MinIO | Stockage des fichiers | Console sur le port 9001 ; API S3 sur le port 9000, interne au réseau |
 
-Les trois services partagent le réseau Docker Compose `tp3_default`. Les volumes nommés sont `tp3_db-data` et `tp3_minio-data`.
+Compose a créé le réseau `tp3_default` et les volumes nommés `tp3_db-data` et `tp3_minio-data`.
 
-## 4. Partie 0 — Préparation de la machine virtuelle
+## Préparation de la VM
 
-La VM a été démarrée en mode headless depuis PowerShell avec VirtualBox, puis l'accès SSH a été établi sur le port 2222. Les redirections de ports permettent d'accéder depuis Windows à l'API sur le port 5000 et à la console MinIO sur le port 9001.
+J’ai démarré la VM en mode headless depuis PowerShell, puis je m’y suis connecté en SSH sur le port 2222. Le disque était presque plein ; j’ai lancé `sudo apt clean`. Il restait environ 690 Mo après le nettoyage. La VM était ensuite prête pour les manipulations Docker.
 
-Le disque de la VM étant presque saturé, la commande `sudo apt clean` a été utilisée pour libérer de l'espace. Le relevé indique environ 690 Mo libres après nettoyage.
+## Démarrage de l’application
 
-**Bilan :** l'environnement a été préparé et les services Docker ont pu être exécutés simultanément.
+Le fichier Compose décrit les trois services. L’image de l’API est construite depuis le dossier `api/`, PostgreSQL utilise `postgres:17` et MinIO fournit le stockage objet. PostgreSQL possède un contrôle de santé basé sur `pg_isready`. L’API utilise `depends_on` avec `condition: service_healthy` pour attendre que la base soit prête.
 
-## 5. Partie 1 — Décrire et lancer l'application
-
-### 5.1 Configuration Compose
-
-Le fichier Compose décrit les trois services. L'API est construite à partir du dossier `api/`. PostgreSQL utilise l'image `postgres:17`. MinIO utilise une image compatible avec le stockage objet S3. Deux volumes sont déclarés pour conserver les données.
-
-Le service PostgreSQL possède un `healthcheck` basé sur `pg_isready`. L'API dépend de PostgreSQL avec la condition `service_healthy`, afin d'éviter de démarrer avant que la base soit prête.
-
-### 5.2 Démarrage et tests
-
-Commandes principales exécutées dans `~/tp3` :
+J’ai validé la configuration et démarré les services depuis `~/tp3` :
 
 ```bash
 docker compose config -q
@@ -71,288 +51,167 @@ docker compose logs --tail 5 minio
 curl -s http://localhost:5000
 ```
 
-La configuration Compose a été validée et les services ont été démarrés. Lors du redémarrage documenté, PostgreSQL apparaissait `healthy`, et l'API ainsi que MinIO étaient en fonctionnement.
-
-Réponse observée de `GET /` :
+La configuration a été validée. Lors du redémarrage consigné, PostgreSQL était indiqué comme `healthy` et l’API ainsi que MinIO étaient en fonctionnement. La route `GET /` a renvoyé :
 
 ```json
 {"binome":"ANGE-BOKA","message":"API fil rouge","version":"2.0"}
 ```
 
-Réponse observée de `GET /sante` :
+La route `GET /sante` a répondu :
 
 ```json
 {"base":"ok","stockage":"ok"}
 ```
 
-### 5.3 Réponses aux questions
+Les conteneurs s’appelaient `tp3-api-1`, `tp3-db-1` et `tp3-minio-1`. Compose forme généralement ces noms avec le nom du projet, le nom du service et un numéro d’instance. Ici, `tp3` est le nom de projet utilisé.
 
-**Q1. Quels sont les noms des trois conteneurs ? D'où vient le préfixe `tp3` ?**
+Chaque service reçoit une adresse IP privée sur `tp3_default`, mais je n’ai pas conservé les adresses exactes ni le résultat de la résolution de `db`. Je ne les indique donc pas. Le nom `db` est le nom de service utilisé par l’API pour joindre PostgreSQL sur le réseau Compose.
 
-Les conteneurs sont `tp3-api-1`, `tp3-db-1` et `tp3-minio-1`. Docker Compose construit généralement le nom à partir du nom du projet, du service et d'un numéro d'instance. Le préfixe `tp3` correspond au nom du projet Compose, déduit du dossier ou fixé explicitement.
+Le port 5432 n’étant pas publié dans la configuration, on ne peut pas se connecter à PostgreSQL depuis la VM par un port de l’hôte. Les services qui partagent le réseau Compose peuvent toutefois y accéder. Cela évite d’exposer directement la base. Le `healthcheck` est utile parce que le démarrage d’un conteneur ne signifie pas toujours que PostgreSQL accepte déjà les connexions ; sans cette vérification, l’API pourrait démarrer trop tôt.
 
-**Q2. Quelles adresses IP ont les trois services sur `tp3_default` ? À quelle adresse `db` se résout-il depuis l'API ?**
+## Vérification de la persistance
 
-Chaque conteneur reçoit une adresse IP privée propre au réseau Docker. Les adresses numériques exactes ne sont pas présentes dans les sorties conservées ; elles ne sont donc pas inventées ici. Depuis l'API, le nom `db` est résolu par le DNS intégré de Docker vers l'adresse IP du conteneur PostgreSQL. L'application doit utiliser `db:5432` plutôt qu'une adresse IP susceptible de changer.
-
-**Q3. Le port 5432 est-il joignable depuis la VM ? Pourquoi ? Est-ce un bon choix de sécurité ?**
-
-Le port 5432 n'est pas publié sur l'hôte dans la configuration cible. Il reste accessible aux services du réseau Docker autorisés, notamment à l'API, mais pas directement via un port publié sur la VM. C'est un meilleur choix de sécurité : la base n'est pas exposée inutilement à l'extérieur. Cela reprend le principe des sous-réseaux privés dans le cloud, où les bases de données restent dans un réseau privé et ne sont accessibles que depuis les composants applicatifs autorisés.
-
-**Q4. À quoi servent le `healthcheck` et `service_healthy` ? Que pourrait-il se passer sans eux ?**
-
-Le `healthcheck` vérifie que PostgreSQL est réellement prêt à accepter des connexions. `depends_on` avec `condition: service_healthy` retarde le démarrage de l'API jusqu'à ce que la base soit déclarée saine. Sans cette condition, l'API pourrait démarrer trop tôt, échouer lors de sa connexion initiale et nécessiter un redémarrage ou une logique de nouvelle tentative.
-
-## 6. Partie 2 — Vérifier la persistance
-
-### 6.1 Expérience avec `docker compose down`
-
-Une table de test a été créée et alimentée :
+J’ai créé une table de test dans PostgreSQL et ajouté une ligne :
 
 ```bash
 docker compose exec db psql -U app -d app -c "CREATE TABLE test (msg TEXT); INSERT INTO test VALUES ('bonjour TP3');"
 docker compose exec db psql -U app -d app -c "SELECT * FROM test;"
 ```
 
-La lecture a retourné `bonjour TP3`.
+La requête a affiché `bonjour TP3`. J’ai ensuite arrêté et supprimé les conteneurs avec `docker compose down`, puis relancé l’application et refait la lecture : la ligne était toujours là. Les volumes nommés avaient été conservés.
 
-Les conteneurs et le réseau ont ensuite été supprimés sans supprimer les volumes :
-
-```bash
-docker compose down
-docker volume ls | grep tp3
-docker compose up -d
-docker compose exec db psql -U app -d app -c "SELECT * FROM test;"
-```
-
-Après le redémarrage, la ligne `bonjour TP3` était toujours présente. Cela démontre que `docker compose down` conserve les volumes nommés.
-
-### 6.2 Emplacement et taille du volume
-
-La commande suivante a permis d'obtenir le point de montage du volume PostgreSQL :
+J’ai vérifié le point de montage du volume PostgreSQL avec :
 
 ```bash
 docker volume inspect tp3_db-data --format '{{.Mountpoint}}'
 ```
 
-Résultat observé :
+Le résultat était :
 
 ```text
 /var/lib/docker/volumes/tp3_db-data/_data
 ```
 
-La taille relevée était d'environ 47 à 48 Mo pour le volume PostgreSQL.
+La taille relevée pour le volume était d’environ 47 à 48 Mo.
 
-### 6.3 Expérience avec `docker compose down -v`
-
-La commande `docker compose down -v` a ensuite été exécutée dans le cadre de l'expérience demandée. Elle a supprimé les volumes `tp3_db-data` et `tp3_minio-data`. Après recréation des services, la requête sur la table `test` a renvoyé :
+J’ai ensuite lancé `docker compose down -v`, qui a supprimé les volumes `tp3_db-data` et `tp3_minio-data`. Après avoir recréé les services, la table de test n’existait plus :
 
 ```text
 ERROR: relation "test" does not exist
 ```
 
-Cette erreur confirme que la base a été recréée sans les anciennes données persistantes.
-
-### 6.4 Réponses aux questions
-
-**Q1. Que se passe-t-il avec `down` puis `down -v` ?**
+La différence observée est la suivante :
 
 | Élément | `docker compose down` | `docker compose down -v` |
 |---|---|---|
-| Conteneurs | Supprimés | Supprimés |
-| Réseau Compose | Supprimé | Supprimé |
+| Conteneurs et réseau | Supprimés | Supprimés |
 | Volumes nommés | Conservés | Supprimés |
-| Ligne `bonjour TP3` | Conservée après redémarrage | Perdue après suppression du volume |
+| Ligne `bonjour TP3` | Toujours présente après redémarrage | Perdue avec le volume |
 
-**Q2. Où se trouvent les données PostgreSQL ? Quel est l'équivalent cloud ?**
+Les données PostgreSQL étaient donc dans le volume Docker monté sur le répertoire de données de PostgreSQL. Dans le cloud, on peut utiliser un service de base de données géré ou un stockage persistant. Il faut éviter `down -v` sans sauvegarde : cette option supprime les volumes du projet et peut faire perdre les données qu’ils contiennent.
 
-Les données sont conservées dans le volume Docker monté dans le répertoire de données de PostgreSQL. Sur la VM, le point de montage observé était `/var/lib/docker/volumes/tp3_db-data/_data`. Dans le cloud, l'équivalent conceptuel est un volume de stockage bloc persistant attaché à une instance ou à un service de calcul.
+## Connexion de l’API à PostgreSQL et MinIO
 
-**Q3. Pourquoi ne faut-il jamais lancer `down -v` en production sans sauvegarde ?**
-
-Parce que l'option `-v` supprime les volumes associés au projet. Elle peut donc détruire les données de la base et les objets stockés. En production, il faut disposer de sauvegardes vérifiées et d'une stratégie de restauration avant toute opération destructive.
-
-## 7. Partie 3 — Brancher l'API sur PostgreSQL et MinIO
-
-### 7.1 API version 2.0
-
-Les dépendances utilisées sont Flask, `psycopg` et `boto3`. L'application initialise la table PostgreSQL `fichiers` et le bucket MinIO au démarrage, puis expose les routes suivantes :
+L’application utilise Flask, `psycopg` et `boto3`. Au démarrage, elle initialise la table PostgreSQL `fichiers` et le bucket MinIO. Les routes utilisées sont :
 
 | Méthode | Route | Fonction |
 |---|---|---|
-| GET | `/` | Informations sur l'API |
+| GET | `/` | Informations sur l’API |
 | GET | `/sante` | Vérification de PostgreSQL et MinIO |
-| POST | `/fichiers` | Dépôt d'un fichier |
+| POST | `/fichiers` | Dépôt d’un fichier |
 | GET | `/fichiers` | Liste des métadonnées |
-| GET | `/fichiers/<id>` | Téléchargement du contenu |
+| GET | `/fichiers/<id>` | Téléchargement du fichier |
 
-### 7.2 Construction et santé de l'API
-
-La commande de reconstruction exécutée était :
+J’ai reconstruit l’API avec :
 
 ```bash
 docker compose up -d --build api
 ```
 
-Les journaux ont notamment affiché `Base et stockage prêts`. Les réponses de santé ont confirmé que la base et le stockage étaient joignables :
+Les journaux contenaient le message `Base et stockage prêts`. La route de santé renvoyait également `{"base":"ok","stockage":"ok"}`.
 
-```json
-{"base":"ok","stockage":"ok"}
-```
-
-### 7.3 Dépôt et lecture des fichiers de test
-
-Le fichier de test `releve.txt` a été créé avec le contenu `Relevé de notes fictif`, puis envoyé :
+Pour tester le dépôt, j’ai créé `releve.txt` avec le texte `Relevé de notes fictif`, puis je l’ai envoyé :
 
 ```bash
 curl -s -F "fichier=@releve.txt" http://localhost:5000/fichiers
 ```
 
-Réponse observée :
+La réponse était :
 
 ```json
 {"cle":"eab82bfaddcf4571b1378b39cf301d03-releve.txt","id":1,"nom":"releve.txt","taille":24}
 ```
 
-Un second fichier, `/etc/hostname`, a été déposé :
+J’ai aussi envoyé le fichier `/etc/hostname` :
 
 ```bash
 curl -s -F "fichier=@/etc/hostname" http://localhost:5000/fichiers
 ```
 
-Réponse observée :
+L’API a renvoyé :
 
 ```json
 {"cle":"566df99238c845b5853a1672e5762f0b-hostname","id":2,"nom":"hostname","taille":11}
 ```
 
-La liste `GET /fichiers` a retourné les deux entrées. La lecture du premier fichier a été testée :
+`GET /fichiers` affichait les deux entrées. J’ai téléchargé le premier fichier avec `curl -s http://localhost:5000/fichiers/1` ; son contenu était bien `Relevé de notes fictif`.
 
-```bash
-curl -s http://localhost:5000/fichiers/1
-```
-
-Résultat :
-
-```text
-Relevé de notes fictif
-```
-
-### 7.4 Gestion des erreurs
-
-Une requête a volontairement utilisé le champ multipart `autre` au lieu de `fichier` :
+J’ai aussi vérifié le cas où le champ multipart n’a pas le bon nom :
 
 ```bash
 curl -s -F "autre=@releve.txt" http://localhost:5000/fichiers
 ```
 
-Réponse :
+La réponse était `{"erreur":"champ 'fichier' manquant"}` avec le code HTTP 400. Une requête vers `/fichiers/999` a retourné 404.
 
-```json
-{"erreur":"champ 'fichier' manquant"}
-```
-
-Le code HTTP observé était `400`. Une demande portant sur un identifiant inexistant (`/fichiers/999`) a retourné le code HTTP `404`.
-
-### 7.5 Vérification croisée PostgreSQL / MinIO
-
-La requête SQL exécutée était :
+Pour comparer PostgreSQL et MinIO, j’ai exécuté :
 
 ```bash
 docker compose exec db psql -U app -d app -c "SELECT id, nom, cle, taille FROM fichiers;"
 ```
 
-Les deux lignes observées étaient :
+Les deux lignes obtenues correspondaient aux objets visibles dans le bucket `fichiers` de MinIO :
 
 | id | Nom | Clé MinIO | Taille |
 |---:|---|---|---:|
 | 1 | `releve.txt` | `eab82bfaddcf4571b1378b39cf301d03-releve.txt` | 24 octets |
 | 2 | `hostname` | `566df99238c845b5853a1672e5762f0b-hostname` | 11 octets |
 
-Dans la console MinIO, le bucket `fichiers` contenait les deux objets correspondants, pour un total affiché de 35 octets. Les clés correspondaient aux clés enregistrées dans PostgreSQL.
+La console MinIO affichait un total de 35 octets. Les clés des objets correspondaient à celles enregistrées dans PostgreSQL. J’ai également déposé une image et vérifié qu’elle était visible dans le navigateur et dans MinIO ; je n’ai pas conservé le détail de la réponse HTTP.
 
-**Dépôt d'image :** l'étudiant a confirmé ultérieurement que l'image avait bien été déposée et qu'il l'avait visualisée dans le navigateur ainsi que dans MinIO. Le détail de la réponse HTTP et l'identifiant exact ne figurent pas dans le journal technique consulté ; ils ne sont donc pas reproduits.
+L’identifiant aléatoire placé devant le nom rend les clés d’objets distinctes, même si deux fichiers ont le même nom. PostgreSQL garde les métadonnées du fichier, tandis que MinIO garde son contenu. Cette séparation évite de stocker directement les fichiers dans la base.
 
-### 7.6 Réponses aux questions
+Pour utiliser un service S3 à la place de MinIO, il faudrait notamment configurer l’endpoint et les identifiants adaptés dans l’environnement, ainsi que vérifier les paramètres du client `boto3`. `depends_on` aide à ordonner le démarrage, mais ne garantit pas que tous les services soient immédiatement prêts pour les opérations de l’application. C’est pourquoi l’initialisation vérifie aussi la base et le stockage.
 
-**Q1. Pourquoi ajouter un UUID devant le nom ? Que se passerait-il avec deux fichiers `photo.jpg` ?**
+## Gestion des mots de passe et arrêt
 
-L'UUID fournit une clé pratiquement unique pour chaque objet. Deux fichiers portant le même nom peuvent ainsi être stockés sans écraser le même objet dans le bucket. Le nom original reste conservé dans les métadonnées pour l'affichage.
-
-**Q2. Que trouve-t-on dans PostgreSQL et dans MinIO ? Pourquoi ne pas stocker directement le fichier dans la base ?**
-
-PostgreSQL contient les métadonnées : identifiant, nom d'origine, clé de stockage, taille et date de dépôt. MinIO contient le fichier lui-même sous forme d'objet. Séparer les deux permet d'utiliser une base relationnelle pour les recherches et les relations, et un stockage objet adapté aux fichiers binaires volumineux, plus évolutif et compatible avec les interfaces S3.
-
-**Q3. Quelles lignes changer pour utiliser Amazon S3 à la place de MinIO ? Et dans Compose ?**
-
-Dans le code, il faut principalement remplacer la valeur de `S3_ENDPOINT` par l'endpoint du service S3 choisi et fournir les identifiants/permissions adaptés. Le code utilise déjà `boto3`, client compatible avec l'API S3. Dans Compose, il faut retirer le service MinIO local et ses paramètres/volume, puis configurer l'API avec l'endpoint et les variables nécessaires à Amazon S3. En production AWS, il est préférable d'utiliser un rôle IAM plutôt que des clés statiques.
-
-**Q4. Pourquoi `initialiser()` attend-elle la base et le stockage même avec `depends_on` ?**
-
-`depends_on` ordonne le démarrage des services, mais ne garantit pas à lui seul que chaque service tiers accepte déjà toutes les opérations nécessaires. La fonction `initialiser()` effectue des tentatives répétées, crée la table et vérifie/crée le bucket. Cette attente améliore la robustesse au démarrage.
-
-## 8. Partie 4 — Sortir les secrets et nettoyer
-
-### 8.1 Fichier `.env` et `.gitignore`
-
-Un fichier `.env` a été créé pour contenir les variables de mots de passe. Les permissions ont été limitées avec :
+J’ai placé les variables contenant les mots de passe dans un fichier `.env` et limité ses permissions :
 
 ```bash
 chmod 600 .env
 ```
 
-Le fichier `.gitignore` a été créé et son contenu confirmé :
+Le fichier `.gitignore` contient :
 
 ```text
 .env
 ```
 
-Le fichier `.env` n'est pas inclus dans les livrables et ne doit pas être envoyé sur GitHub.
+Le fichier `.env` n’est pas inclus dans les livrables et ne doit pas être envoyé sur GitHub. Dans Compose, les mots de passe codés en dur ont été remplacés par des variables telles que `${POSTGRES_PASSWORD}` et `${MINIO_ROOT_PASSWORD}`. Compose résout ces variables depuis l’environnement ou le fichier `.env` ; les valeurs restent donc présentes sur la machine. Il faut éviter de partager une sortie de `docker compose config` si elle affiche les valeurs résolues.
 
-### 8.2 Variables d'environnement dans Compose
+Dans un environnement cloud, on peut utiliser un gestionnaire de secrets comme AWS Secrets Manager, Azure Key Vault ou Google Secret Manager. Des identités ou rôles managés peuvent aussi éviter de conserver des clés permanentes dans le code.
 
-Les mots de passe codés en dur ont été remplacés par des références telles que `${POSTGRES_PASSWORD}` et `${MINIO_ROOT_PASSWORD}`. La configuration a été validée avec `docker compose config`, puis les services ont été relancés. Le test de santé a de nouveau retourné :
-
-```json
-{"base":"ok","stockage":"ok"}
-```
-
-### 8.3 Réponses aux questions
-
-**Q1. Que montre `docker compose config` à la place de `${POSTGRES_PASSWORD}` ? Le secret a-t-il disparu ?**
-
-Compose remplace la variable par sa valeur résolue provenant de l'environnement ou du fichier `.env`. Le secret n'a donc pas disparu de la machine : il a été déplacé hors du fichier Compose et doit être protégé localement. Il ne doit pas être exposé dans les sorties copiées dans le dépôt.
-
-**Q2. Citez deux solutions plus sûres qu'un fichier `.env` pour gérer les secrets dans le cloud.**
-
-Deux solutions sont :
-1. AWS Secrets Manager ou un service équivalent de gestion centralisée des secrets.
-2. Azure Key Vault ou Google Secret Manager, selon le fournisseur cloud.
-
-On peut également utiliser des rôles et identités managées pour éviter de stocker des clés d'accès permanentes dans le code.
-
-### 8.4 Arrêt final
-
-L'application a été arrêtée avec :
+J’ai terminé en exécutant :
 
 ```bash
 docker compose down
 docker volume ls | grep tp3
 ```
 
-Les conteneurs et le réseau ont été supprimés, tandis que les volumes `tp3_db-data` et `tp3_minio-data` étaient toujours présents.
+Les conteneurs et le réseau avaient été supprimés ; les volumes `tp3_db-data` et `tp3_minio-data` étaient encore présents.
 
-## 9. Bilan général
+## Bilan
 
-Le TP a permis de mettre en œuvre une application composée de trois services distincts, de les connecter au moyen du réseau privé de Docker Compose et de vérifier la communication entre l'API, PostgreSQL et MinIO.
+Ce TP m’a permis de lancer une API Flask, PostgreSQL et MinIO avec Compose, puis de vérifier leur communication. J’ai constaté que `docker compose down` conserve les volumes, alors que `docker compose down -v` les supprime. J’ai aussi testé le dépôt, la liste et le téléchargement de fichiers, puis comparé les métadonnées dans PostgreSQL avec les objets présents dans MinIO.
 
-Les tests ont démontré :
-- le démarrage des trois services et la réponse de l'API ;
-- la persistance des données après `docker compose down` ;
-- la suppression des données persistantes après `docker compose down -v` ;
-- le dépôt, la liste et la lecture de fichiers ;
-- la correspondance entre les métadonnées PostgreSQL et les objets MinIO ;
-- la séparation des secrets dans `.env` et leur exclusion avec `.gitignore`.
-
-Ce TP illustre plusieurs principes du cloud : architecture multi-services, réseau privé, stockage persistant, stockage objet compatible S3, séparation des responsabilités et gestion des secrets.
-
+Enfin, j’ai déplacé les mots de passe dans `.env` et ajouté ce fichier à `.gitignore`. Ces manipulations m’ont permis de voir concrètement comment le réseau, les volumes, le stockage objet et la gestion des secrets s’articulent dans une application composée de plusieurs services.

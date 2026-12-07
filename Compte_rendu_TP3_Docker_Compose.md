@@ -7,8 +7,6 @@
 **Environnement :** Windows 11, VirtualBox, Ubuntu Server, Docker Compose  
 **Date des manipulations documentées :** 2 décembre 2026
 
-> **Note de méthode :** ce compte rendu distingue les résultats observés des explications théoriques. Les sorties ci-dessous proviennent du journal de travail et du document de continuité. Le dépôt de l'image depuis Windows a été confirmé ensuite par l'étudiant (image visible dans le navigateur et dans MinIO), mais le journal de commande complet et son identifiant exact ne sont pas disponibles dans les éléments consultés. Aucune capture d'écran n'est intégrée artificiellement.
-
 ## 1. Introduction
 
 Une application peut être composée de plusieurs services spécialisés. Dans ce TP, Docker Compose orchestre trois services : une API Flask, une base relationnelle PostgreSQL et un stockage objet MinIO compatible avec l'API S3.

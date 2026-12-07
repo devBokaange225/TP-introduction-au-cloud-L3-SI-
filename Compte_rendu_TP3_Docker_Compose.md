@@ -356,10 +356,3 @@ Les tests ont démontré :
 
 Ce TP illustre plusieurs principes du cloud : architecture multi-services, réseau privé, stockage persistant, stockage objet compatible S3, séparation des responsabilités et gestion des secrets.
 
-## 10. Limites des preuves disponibles
-
-Les éléments de travail consultés ne contiennent pas les adresses IP exactes attribuées aux conteneurs, ni toutes les captures d'écran, ni la réponse HTTP complète de l'envoi de l'image. Les adresses IP n'ont donc pas été inventées. L'envoi de l'image est mentionné comme confirmé par l'étudiant, sans inventer son identifiant ni une sortie de commande. Les captures réelles doivent être ajoutées au dépôt si elles sont disponibles.
-
-## 11. Livrables à déposer sur Git
-
-Le sujet demande au minimum `TP3.md`, `docker-compose.yml`, `.gitignore` et le dossier `api/`. Le fichier `.env` doit rester exclu du dépôt.
